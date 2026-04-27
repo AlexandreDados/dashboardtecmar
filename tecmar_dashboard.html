@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tecmar – Gestão de Pedágio 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+  :root {
+    --navy:#0D1F52; --navy-mid:#1A3080; --navy-light:#243B99;
+    --green:#4AB840; --green-light:#5ED454; --white:#FFFFFF;
+    --text-muted:rgba(255,255,255,0.58); --text-dim:rgba(255,255,255,0.32);
+    --card-bg:rgba(255,255,255,0.055); --card-border:rgba(255,255,255,0.10);
+    --card-hover:rgba(255,255,255,0.09);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--navy);color:var(--white);min-height:100vh;overflow-x:hidden;}
+  header{background:linear-gradient(135deg,#081540 0%,#0D1F52 55%,#142870 100%);border-bottom:1px solid rgba(74,184,64,0.3);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:68px;position:sticky;top:0;z-index:100;box-shadow:0 2px 24px rgba(0,0,0,0.45);}
+  .logo-wrap{display:flex;align-items:center;gap:14px;}
+  .logo-text h1{font-size:22px;font-weight:800;letter-spacing:2px;}
+  .logo-text p{font-size:10px;letter-spacing:3px;color:var(--green);text-transform:uppercase;margin-top:1px;}
+  .header-right{display:flex;align-items:center;gap:16px;}
+  #last-update{font-size:12px;color:var(--text-muted);}
+  .upload-btn{background:var(--green);color:#0D1F52;border:none;padding:8px 18px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .2s,transform .1s;}
+  .upload-btn:hover{background:var(--green-light);transform:translateY(-1px);}
+  #file-input{display:none;}
+  main{padding:1.5rem 2rem 3rem;max-width:1440px;margin:0 auto;}
+  .section-title{font-size:11px;font-weight:700;letter-spacing:2.5px;color:var(--green);text-transform:uppercase;margin:1.5rem 0 0.75rem;display:flex;align-items:center;gap:10px;}
+  .section-title::after{content:'';flex:1;height:1px;background:linear-gradient(to right,rgba(74,184,64,0.4),transparent);}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;}
+  .kpi-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:1rem 1.1rem;transition:border-color .2s,background .2s;position:relative;overflow:hidden;}
+  .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:10px 10px 0 0;}
+  .kpi-card.green::before{background:var(--green);}
+  .kpi-card.blue::before{background:#4A9BF5;}
+  .kpi-card.amber::before{background:#F5A623;}
+  .kpi-card.red::before{background:#F54A4A;}
+  .kpi-card.teal::before{background:#4ACFC5;}
+  .kpi-card.purple::before{background:#A44AF5;}
+  .kpi-card:hover{background:var(--card-hover);border-color:rgba(255,255,255,0.2);}
+  .kpi-label{font-size:11px;color:var(--text-muted);letter-spacing:.5px;margin-bottom:6px;}
+  .kpi-value{font-size:22px;font-weight:800;line-height:1;margin-bottom:4px;}
+  .kpi-sub{font-size:11px;color:var(--text-muted);}
+  .charts-row{display:grid;gap:14px;margin-top:0;}
+  .charts-row.two{grid-template-columns:1fr 1fr;}
+  .charts-row.three{grid-template-columns:2fr 1fr 1fr;}
+  .charts-row.one{grid-template-columns:1fr;}
+  .charts-row.map-row{grid-template-columns:1fr 1fr;}
+  .chart-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:10px;padding:1.1rem 1.2rem;}
+  .chart-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;}
+  .chart-title{font-size:13px;font-weight:700;color:var(--white);}
+  .chart-sub{font-size:11px;color:var(--text-muted);margin-top:2px;}
+  .chart-canvas-wrap{position:relative;}
+  .filial-table{width:100%;border-collapse:collapse;font-size:12px;}
+  .filial-table th{color:var(--text-muted);font-weight:600;font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:0 0 8px;border-bottom:1px solid var(--card-border);text-align:left;}
+  .filial-table th:not(:first-child){text-align:right;}
+  .filial-table td{padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle;}
+  .filial-table td:not(:first-child){text-align:right;}
+  .filial-bar-bg{width:80px;height:5px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;flex-shrink:0;}
+  .filial-bar-fill{height:100%;border-radius:3px;background:var(--green);}
+  .rank-num{font-size:10px;color:var(--text-dim);width:16px;display:inline-block;flex-shrink:0;}
+  .val-green{color:#6EE864;font-weight:700;}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:11px;color:var(--text-muted);}
+  .legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+  .legend-item{display:flex;align-items:center;gap:5px;}
+  #drop-overlay{display:none;position:fixed;inset:0;z-index:200;background:rgba(8,21,64,0.92);align-items:center;justify-content:center;flex-direction:column;gap:16px;border:3px dashed var(--green);}
+  #drop-overlay.visible{display:flex;}
+  #drop-overlay p{font-size:22px;font-weight:700;color:var(--green);letter-spacing:1px;}
+  #loading{display:none;position:fixed;inset:0;z-index:300;background:rgba(8,21,64,0.95);align-items:center;justify-content:center;flex-direction:column;gap:20px;}
+  #loading.visible{display:flex;}
+  .spinner{width:48px;height:48px;border:4px solid rgba(74,184,64,0.2);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #loading p{font-size:15px;color:var(--text-muted);}
+  .filter-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .filter-label{font-size:11px;color:var(--text-muted);letter-spacing:.5px;}
+  .month-btn{background:var(--card-bg);border:1px solid var(--card-border);color:var(--text-muted);font-size:12px;font-weight:600;padding:5px 14px;border-radius:5px;cursor:pointer;transition:all .15s;}
+  .month-btn:hover{border-color:rgba(255,255,255,.25);color:var(--white);}
+  .month-btn.active{background:var(--green);border-color:var(--green);color:#0D1F52;}
+  /* MAP */
+  #map-svg{width:100%;height:100%;}
+  #map-wrap{position:relative;}
+  .map-tooltip{position:absolute;background:rgba(8,21,64,0.96);border:1px solid rgba(74,184,64,0.4);border-radius:8px;padding:10px 14px;font-size:12px;pointer-events:none;display:none;z-index:50;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,0.5);}
+  .map-tooltip strong{display:block;font-size:13px;margin-bottom:6px;color:var(--white);}
+  .map-tooltip span{color:var(--text-muted);}
+  .map-tooltip .tip-val{color:#6EE864;font-weight:700;}
+  .map-legend-wrap{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:10px;color:var(--text-muted);}
+  .map-legend-gradient{height:8px;flex:1;border-radius:4px;}
+  .state-path{transition:opacity .15s;}
+  .state-path:hover{opacity:.8;cursor:pointer;}
+  ::-webkit-scrollbar{width:6px;height:6px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:3px;}
+  @media(max-width:900px){.charts-row.two,.charts-row.three,.charts-row.map-row{grid-template-columns:1fr;}main{padding:1rem;}}
+</style>
+</head>
+<body>
+
+<div id="drop-overlay">
+  <p>Solte o arquivo aqui</p>
+  <span>Arquivo .xlsx de gestão de pedágio</span>
+</div>
+<div id="loading">
+  <div class="spinner"></div>
+  <p>Processando planilha…</p>
+</div>
+
+<header>
+  <div class="logo-wrap">
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+      <rect width="44" height="44" rx="8" fill="rgba(255,255,255,0.07)"/>
+      <path d="M10 12 L10 24 L16 24 L16 35" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M12 31 L16 37 L20 31" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M16 16 L30 16" stroke="#4AB840" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+      <path d="M25 11 L31 16 L25 21" stroke="#4AB840" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <div class="logo-text">
+      <h1>TECMAR</h1>
+      <p>Transporte &amp; Logística</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="last-update">Nenhum arquivo carregado</span>
+    <label class="upload-btn" for="file-input">↑ Carregar Planilha</label>
+    <input type="file" id="file-input" accept=".xlsx,.xls">
+  </div>
+</header>
+
+<main>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:.5rem;flex-wrap:wrap;gap:8px;">
+    <div class="filter-bar">
+      <span class="filter-label">Filtrar por mês:</span>
+      <button class="month-btn active" data-month="all" onclick="setMonth(this,'all')">Todos</button>
+      <button class="month-btn" data-month="1" onclick="setMonth(this,1)">Janeiro</button>
+      <button class="month-btn" data-month="2" onclick="setMonth(this,2)">Fevereiro</button>
+      <button class="month-btn" data-month="3" onclick="setMonth(this,3)">Março</button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);" id="record-count">— registros carregados</div>
+  </div>
+
+  <div class="section-title">Indicadores Gerais</div>
+  <div class="kpi-grid">
+    <div class="kpi-card green"><div class="kpi-label">Débito Total (Pedágio)</div><div class="kpi-value" id="k-debit">—</div><div class="kpi-sub">Somente lançamentos DB</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Créditos (Vale Pedágio)</div><div class="kpi-value" id="k-credit">—</div><div class="kpi-sub">Reembolsos e créditos</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">Custo Líquido</div><div class="kpi-value" id="k-net">—</div><div class="kpi-sub">Débito − Crédito</div></div>
+    <div class="kpi-card amber"><div class="kpi-label">Total de Viagens</div><div class="kpi-value" id="k-trips">—</div><div class="kpi-sub">Passagens registradas</div></div>
+    <div class="kpi-card teal"><div class="kpi-label">Ticket Médio / Viagem</div><div class="kpi-value" id="k-avg">—</div><div class="kpi-sub">Custo médio por passagem</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Veículos Únicos</div><div class="kpi-value" id="k-vehicles">—</div><div class="kpi-sub">Placas distintas</div></div>
+  </div>
+
+  <div class="section-title">Análise de Custos</div>
+  <div class="charts-row three">
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Custo Mensal</div><div class="chart-sub">Débito x Crédito por mês</div></div></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#4AB840;"></div>Débito</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#F54A4A;"></div>Crédito</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4A9BF5;border-radius:50%;width:8px;height:8px;"></div>Líquido</div>
+      </div>
+      <div class="chart-canvas-wrap" style="height:230px;"><canvas id="chartMes" role="img" aria-label="Custo mensal">Gráfico mensal.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Tipo de Veículo</div><div class="chart-sub">Custo por categoria</div></div></div>
+      <div class="chart-canvas-wrap" style="height:270px;"><canvas id="chartVeiculo" role="img" aria-label="Custo por veículo">Gráfico veículo.</canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Sentido da Praça</div><div class="chart-sub">Norte vs Sul</div></div></div>
+      <div class="chart-canvas-wrap" style="height:270px;"><canvas id="chartSentido" role="img" aria-label="Sentido norte/sul">Gráfico sentido.</canvas></div>
+    </div>
+  </div>
+
+  <!-- MAPA -->
+  <div class="section-title">Distribuição Geográfica de Pedágios</div>
+  <div class="charts-row map-row">
+    <div class="chart-card" style="min-height:420px;">
+      <div class="chart-header"><div><div class="chart-title">Mapa por Estado</div><div class="chart-sub">Custo líquido de pedágio por UF (passe o mouse para detalhes)</div></div></div>
+      <div id="map-wrap" style="height:360px;position:relative;">
+        <svg id="map-svg" viewBox="0 0 700 560" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="map-tooltip" id="map-tooltip">
+          <strong id="tt-state">—</strong>
+          <div>Débito: <span class="tip-val" id="tt-debit">—</span></div>
+          <div>Viagens: <span id="tt-trips" style="color:#fff">—</span></div>
+          <div>Ticket Médio: <span id="tt-avg" style="color:#fff">—</span></div>
+        </div>
+        <div class="map-legend-wrap">
+          <span>Menor custo</span>
+          <div class="map-legend-gradient" id="map-gradient" style="background:linear-gradient(to right,#0a2a4a,#4AB840);"></div>
+          <span>Maior custo</span>
+        </div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Ranking Estadual</div><div class="chart-sub">Top 10 UF por débito total</div></div></div>
+      <div class="chart-canvas-wrap" style="height:380px;"><canvas id="chartEstados" role="img" aria-label="Ranking por estado">Gráfico estados.</canvas></div>
+    </div>
+  </div>
+
+  <div class="section-title">Performance por Filial</div>
+  <div class="charts-row two">
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Ranking de Filiais</div><div class="chart-sub">Top 10 por custo (DB)</div></div></div>
+      <div style="overflow-x:auto;">
+        <table class="filial-table">
+          <thead><tr><th>#</th><th>Filial</th><th></th><th>Débito (R$)</th><th>Viagens</th><th>Ticket Médio</th></tr></thead>
+          <tbody id="filial-tbody"><tr><td colspan="6" style="color:var(--text-muted);padding:20px 0;text-align:center;font-size:13px;">Carregue uma planilha para visualizar</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Vale Pedágio</div><div class="chart-sub">Custo próprio vs reembolsado</div></div></div>
+      <div class="legend" id="vp-legend"></div>
+      <div class="chart-canvas-wrap" style="height:240px;"><canvas id="chartVP" role="img" aria-label="Vale pedágio">Gráfico VP.</canvas></div>
+    </div>
+  </div>
+
+  <div class="section-title">Tendência Diária</div>
+  <div class="charts-row one">
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Evolução Diária de Gastos</div><div class="chart-sub">Débito por dia no período</div></div></div>
+      <div class="legend"><div class="legend-item"><div class="legend-dot" style="background:#4AB840;border-radius:50%;width:8px;height:8px;"></div>Débito diário</div></div>
+      <div class="chart-canvas-wrap" style="height:185px;"><canvas id="chartDiario" role="img" aria-label="Evolução diária">Gráfico diário.</canvas></div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── Unregister datalabels globally (register per chart) ──────────────────
+Chart.unregister(ChartDataLabels);
+
+const MONTH_NAMES = {1:'Janeiro',2:'Fevereiro',3:'Março',12:'Dezembro'};
+const UF_NAMES = {
+  AC:'Acre',AL:'Alagoas',AP:'Amapá',AM:'Amazonas',BA:'Bahia',CE:'Ceará',
+  DF:'Distrito Federal',ES:'Espírito Santo',GO:'Goiás',MA:'Maranhão',
+  MT:'Mato Grosso',MS:'Mato Grosso do Sul',MG:'Minas Gerais',PA:'Pará',
+  PB:'Paraíba',PR:'Paraná',PE:'Pernambuco',PI:'Piauí',RJ:'Rio de Janeiro',
+  RN:'Rio Grande do Norte',RS:'Rio Grande do Sul',RO:'Rondônia',RR:'Roraima',
+  SC:'Santa Catarina',SP:'São Paulo',SE:'Sergipe',TO:'Tocantins'
+};
+// IBGE numeric code → UF
+const IBGE_UF = {
+  12:'AC',27:'AL',16:'AP',13:'AM',29:'BA',23:'CE',53:'DF',32:'ES',52:'GO',
+  21:'MA',51:'MT',50:'MS',31:'MG',15:'PA',25:'PB',41:'PR',26:'PE',22:'PI',
+  33:'RJ',24:'RN',43:'RS',11:'RO',14:'RR',42:'SC',35:'SP',28:'SE',17:'TO'
+};
+
+let allData = [];
+let currentMonth = 'all';
+let charts = {};
+let topoData = null;
+let stateMapData = {};
+
+// ── File handling ──────────────────────────────────────────────────────────
+document.getElementById('file-input').addEventListener('change', function(e){
+  const f = e.target.files[0]; if(f) loadFile(f); this.value='';
+});
+document.body.addEventListener('dragover',e=>{e.preventDefault();document.getElementById('drop-overlay').classList.add('visible');});
+document.body.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.getElementById('drop-overlay').classList.remove('visible');});
+document.body.addEventListener('drop',e=>{
+  e.preventDefault();document.getElementById('drop-overlay').classList.remove('visible');
+  const f=e.dataTransfer.files[0];
+  if(f&&(f.name.endsWith('.xlsx')||f.name.endsWith('.xls')))loadFile(f);
+});
+
+function loadFile(file){
+  document.getElementById('loading').classList.add('visible');
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const sheetName=wb.SheetNames.find(n=>n.toUpperCase().includes('DADO'))||wb.SheetNames[0];
+      const ws=wb.Sheets[sheetName];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      let headerIdx=-1;
+      for(let i=0;i<rows.length;i++){
+        if(rows[i].some(c=>String(c).includes('Placa')||String(c).includes('Valor'))){headerIdx=i;break;}
+      }
+      if(headerIdx<0){alert('Formato inesperado.');document.getElementById('loading').classList.remove('visible');return;}
+      const headers=rows[headerIdx].map(h=>String(h).trim());
+      const dataRows=rows.slice(headerIdx+1).filter(r=>r.some(c=>c!==''));
+      const idx={};
+      ['Data','Placa Veículo','Tipo do veículo','Valor(R$)','Débito/Crédito','Viagem de Vale Pedágio','Embarcador','Sentido da Praça','Filial','Descrição','Mês'].forEach(k=>{
+        idx[k]=headers.findIndex(h=>h===k||h.includes(k.replace('(R$)','')));
+      });
+      allData=dataRows.map(r=>({
+        data:r[idx['Data']],
+        placa:String(r[idx['Placa Veículo']]||''),
+        tipo:String(r[idx['Tipo do veículo']]||''),
+        valor:parseFloat(r[idx['Valor(R$)']]||0),
+        dc:String(r[idx['Débito/Crédito']]||'').toUpperCase().trim(),
+        vp:r[idx['Viagem de Vale Pedágio']]?String(r[idx['Viagem de Vale Pedágio']]).trim():'',
+        sentido:String(r[idx['Sentido da Praça']]||'').trim(),
+        filial:String(r[idx['Filial']]||'').trim(),
+        desc:String(r[idx['Descrição']]||'').trim(),
+        mes:parseInt(r[idx['Mês']]||0)
+      })).filter(r=>!isNaN(r.valor)&&r.valor!==0);
+
+      // extract UF
+      allData.forEach(r=>{
+        let uf=null;
+        const fm=r.filial.match(/^([A-Z]{2})\s*\|/);
+        if(fm)uf=fm[1];
+        if(!uf){
+          // try highway prefix (SP, MG, PR, RS, SC, BA, GO, ES, PE, PB, SE, AL, CE, RN, RO, MS, MT, MA, PA, AM, TO, PI, RR, AP, RJ, AC)
+          const hm=r.desc.match(/^([A-Z]{2})\d+/);
+          if(hm&&hm[1]!=='BR'&&hm[1]!=='GO'&&UF_NAMES[hm[1]])uf=hm[1];
+        }
+        if(!uf){const em=r.desc.match(/-\s*([A-Z]{2})\s*$/);if(em&&UF_NAMES[em[1]])uf=em[1];}
+        r.uf=uf||'??';
+      });
+
+      document.getElementById('last-update').textContent=`${file.name} · ${allData.length.toLocaleString('pt-BR')} registros`;
+      document.getElementById('loading').classList.remove('visible');
+      currentMonth='all';
+      document.querySelectorAll('.month-btn').forEach(b=>b.classList.toggle('active',b.dataset.month==='all'));
+      const months=[...new Set(allData.map(r=>r.mes))].filter(m=>m>0).sort();
+      document.querySelectorAll('.month-btn[data-month]').forEach(btn=>{
+        const m=parseInt(btn.dataset.month);if(isNaN(m))return;
+        btn.style.display=months.includes(m)?'':'none';
+      });
+      renderAll();
+    }catch(err){console.error(err);alert('Erro ao processar: '+err.message);document.getElementById('loading').classList.remove('visible');}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function setMonth(btn,month){
+  currentMonth=month;
+  document.querySelectorAll('.month-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+}
+function filtered(){return currentMonth==='all'?allData:allData.filter(r=>r.mes===currentMonth);}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function fmtShort(v){
+  if(Math.abs(v)>=1e6)return 'R$\u00A0'+(v/1e6).toFixed(2).replace('.',',')+' M';
+  if(Math.abs(v)>=1e3)return 'R$\u00A0'+(v/1e3).toFixed(1).replace('.',',')+' K';
+  return 'R$\u00A0'+Math.round(v).toLocaleString('pt-BR');
+}
+function fmtLabel(v){
+  if(Math.abs(v)>=1e6)return 'R$'+(v/1e6).toFixed(1)+'M';
+  if(Math.abs(v)>=1e3)return 'R$'+(v/1e3).toFixed(0)+'K';
+  return 'R$'+Math.round(v);
+}
+function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id];}}
+
+// ── Render All ─────────────────────────────────────────────────────────────
+function renderAll(){
+  const data=filtered();
+  document.getElementById('record-count').textContent=data.length.toLocaleString('pt-BR')+' registros filtrados';
+  renderKPIs(data);renderMes(data);renderVeiculo(data);renderSentido(data);
+  renderFiliais(data);renderVP(data);renderDiario(data);renderMapData(data);
+}
+
+function renderKPIs(data){
+  const db=data.filter(r=>r.dc==='DB').reduce((s,r)=>s+Math.abs(r.valor),0);
+  const cr=data.filter(r=>r.dc==='CR').reduce((s,r)=>s+Math.abs(r.valor),0);
+  const net=db-cr;
+  const trips=data.filter(r=>r.dc==='DB').length;
+  const vehicles=new Set(data.map(r=>r.placa).filter(Boolean)).size;
+  document.getElementById('k-debit').textContent=fmtShort(db);
+  document.getElementById('k-credit').textContent=fmtShort(cr);
+  document.getElementById('k-net').textContent=fmtShort(net);
+  document.getElementById('k-trips').textContent=trips.toLocaleString('pt-BR');
+  document.getElementById('k-avg').textContent=trips>0?'R$\u00A0'+(net/trips).toFixed(2).replace('.',','):'—';
+  document.getElementById('k-vehicles').textContent=vehicles.toLocaleString('pt-BR');
+}
+
+function renderMes(data){
+  destroyChart('mes');
+  const months=[...new Set(data.map(r=>r.mes))].filter(m=>m>0).sort();
+  const dbByM={},crByM={};
+  months.forEach(m=>{dbByM[m]=0;crByM[m]=0;});
+  data.forEach(r=>{
+    if(r.mes>0&&months.includes(r.mes)){
+      if(r.dc==='DB')dbByM[r.mes]+=Math.abs(r.valor);
+      else crByM[r.mes]+=Math.abs(r.valor);
+    }
+  });
+  const labels=months.map(m=>MONTH_NAMES[m]||'Mês '+m);
+  const dbVals=months.map(m=>Math.round(dbByM[m]));
+  const crVals=months.map(m=>Math.round(crByM[m]));
+  const netVals=months.map(m=>Math.round(dbByM[m]-crByM[m]));
+  charts['mes']=new Chart(document.getElementById('chartMes'),{
+    plugins:[ChartDataLabels],
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Débito',data:dbVals,backgroundColor:'rgba(74,184,64,0.8)',borderRadius:4,datalabels:{align:'end',anchor:'end',color:'#6EE864',font:{size:10,weight:'bold'},formatter:fmtLabel}},
+      {label:'Crédito',data:crVals,backgroundColor:'rgba(245,74,74,0.7)',borderRadius:4,datalabels:{align:'end',anchor:'end',color:'#F58A8A',font:{size:10,weight:'bold'},formatter:fmtLabel}},
+      {type:'line',label:'Líquido',data:netVals,borderColor:'#4A9BF5',backgroundColor:'rgba(74,155,245,0.08)',borderWidth:2,pointRadius:5,pointBackgroundColor:'#4A9BF5',tension:.3,fill:false,datalabels:{align:'top',anchor:'center',color:'#88C5FF',font:{size:10,weight:'bold'},formatter:fmtLabel}}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      layout:{padding:{top:30}},
+      plugins:{legend:{display:false},datalabels:{}},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,0.5)',font:{size:11}},grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{ticks:{color:'rgba(255,255,255,0.5)',font:{size:10},callback:v=>'R$'+Math.round(v/1000)+'K'},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+function renderVeiculo(data){
+  destroyChart('veiculo');
+  const byTipo={};
+  data.filter(r=>r.dc==='DB').forEach(r=>{const t=r.tipo||'Outros';byTipo[t]=(byTipo[t]||0)+Math.abs(r.valor);});
+  const sorted=Object.entries(byTipo).sort((a,b)=>b[1]-a[1]);
+  const total=sorted.reduce((s,[,v])=>s+v,0);
+  const colors=['#4AB840','#4A9BF5','#F5A623','#F54A4A','#4ACFC5','#A44AF5'];
+  charts['veiculo']=new Chart(document.getElementById('chartVeiculo'),{
+    plugins:[ChartDataLabels],
+    type:'doughnut',
+    data:{
+      labels:sorted.map(([k])=>k),
+      datasets:[{data:sorted.map(([,v])=>Math.round(v)),backgroundColor:colors,borderWidth:2,borderColor:'#0D1F52',
+        datalabels:{color:'#fff',font:{size:11,weight:'bold'},formatter:(v,ctx)=>{const pct=((v/total)*100).toFixed(1);return pct+'%\n'+fmtLabel(v);}}}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'55%',
+      layout:{padding:10},
+      plugins:{legend:{display:true,position:'bottom',labels:{color:'rgba(255,255,255,0.65)',font:{size:11},padding:8,boxWidth:10}},
+        datalabels:{},
+        tooltip:{callbacks:{label:ctx=>' '+ctx.label+': R$'+Math.round(ctx.raw).toLocaleString('pt-BR')+' ('+((ctx.raw/total)*100).toFixed(1)+'%)'}}}
+    }
+  });
+}
+
+function renderSentido(data){
+  destroyChart('sentido');
+  const bySent={};
+  data.filter(r=>r.dc==='DB'&&r.sentido).forEach(r=>{const s=r.sentido.trim()||'N/I';bySent[s]=(bySent[s]||0)+Math.abs(r.valor);});
+  const sorted=Object.entries(bySent).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const total=sorted.reduce((s,[,v])=>s+v,0);
+  const colors2=['#4A9BF5','#4AB840','#F5A623','#4ACFC5','#A44AF5'];
+  charts['sentido']=new Chart(document.getElementById('chartSentido'),{
+    plugins:[ChartDataLabels],
+    type:'pie',
+    data:{
+      labels:sorted.map(([k])=>k),
+      datasets:[{data:sorted.map(([,v])=>Math.round(v)),backgroundColor:colors2,borderWidth:2,borderColor:'#0D1F52',
+        datalabels:{color:'#fff',font:{size:11,weight:'bold'},formatter:(v)=>((v/total)*100).toFixed(1)+'%'}}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      layout:{padding:12},
+      plugins:{legend:{display:true,position:'bottom',labels:{color:'rgba(255,255,255,0.65)',font:{size:11},padding:8,boxWidth:10}},
+        datalabels:{},
+        tooltip:{callbacks:{label:ctx=>' '+ctx.label+': R$'+Math.round(ctx.raw).toLocaleString('pt-BR')}}}
+    }
+  });
+}
+
+function renderFiliais(data){
+  const byFilial={};
+  data.forEach(r=>{if(!r.filial)return;if(!byFilial[r.filial])byFilial[r.filial]={db:0,trips:0};
+    if(r.dc==='DB'){byFilial[r.filial].db+=Math.abs(r.valor);byFilial[r.filial].trips++;}});
+  const sorted=Object.entries(byFilial).sort((a,b)=>b[1].db-a[1].db).slice(0,10);
+  const maxDb=sorted[0]?.[1]?.db||1;
+  document.getElementById('filial-tbody').innerHTML=sorted.map(([name,d],i)=>{
+    const pct=Math.round((d.db/maxDb)*100);
+    const avg=d.trips>0?d.db/d.trips:0;
+    return `<tr>
+      <td><span class="rank-num">${i+1}</span></td>
+      <td>${name}</td>
+      <td><div class="filial-bar-bg"><div class="filial-bar-fill" style="width:${pct}%"></div></div></td>
+      <td class="val-green">R$\u00A0${Math.round(d.db).toLocaleString('pt-BR')}</td>
+      <td style="color:rgba(255,255,255,.7)">${d.trips.toLocaleString('pt-BR')}</td>
+      <td style="color:rgba(255,255,255,.6)">R$\u00A0${Math.round(avg).toLocaleString('pt-BR')}</td>
+    </tr>`;
+  }).join('')||'<tr><td colspan="6" style="color:var(--text-muted);padding:20px 0;text-align:center;">Sem dados</td></tr>';
+}
+
+function renderVP(data){
+  destroyChart('vp');
+  let vpDB=0,vpCR=0,ownDB=0;
+  data.forEach(r=>{
+    if(r.vp){if(r.dc==='DB')vpDB+=Math.abs(r.valor);else vpCR+=Math.abs(r.valor);}
+    else{if(r.dc==='DB')ownDB+=Math.abs(r.valor);}
+  });
+  document.getElementById('vp-legend').innerHTML=`
+    <div class="legend-item"><div class="legend-dot" style="background:#4AB840;"></div>Próprio: ${fmtLabel(ownDB)}</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#4A9BF5;"></div>VP Débito: ${fmtLabel(vpDB)}</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#F54A4A;"></div>VP Crédito: ${fmtLabel(vpCR)}</div>`;
+  charts['vp']=new Chart(document.getElementById('chartVP'),{
+    plugins:[ChartDataLabels],
+    type:'bar',
+    data:{
+      labels:['Custo Próprio','Vale Pedágio (DB)','Vale Pedágio (CR)'],
+      datasets:[{data:[Math.round(ownDB),Math.round(vpDB),Math.round(vpCR)],backgroundColor:['#4AB840','#4A9BF5','#F54A4A'],borderRadius:5,
+        datalabels:{anchor:'end',align:'right',color:'rgba(255,255,255,0.8)',font:{size:11,weight:'bold'},formatter:fmtLabel}}]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      layout:{padding:{right:60}},
+      plugins:{legend:{display:false},datalabels:{},tooltip:{callbacks:{label:ctx=>' R$'+Math.round(ctx.raw).toLocaleString('pt-BR')}}},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,0.5)',font:{size:10},callback:v=>'R$'+Math.round(v/1000)+'K'},grid:{color:'rgba(255,255,255,0.05)'}},
+        y:{ticks:{color:'rgba(255,255,255,0.6)',font:{size:11}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+function renderDiario(data){
+  destroyChart('diario');
+  const byDay={};
+  data.filter(r=>r.dc==='DB'&&r.data).forEach(r=>{
+    let key;
+    if(r.data instanceof Date)key=r.data.toISOString().slice(0,10);
+    else if(typeof r.data==='string')key=r.data.slice(0,10);
+    else if(typeof r.data==='number'){const d=new Date(Math.round((r.data-25569)*86400*1000));key=d.toISOString().slice(0,10);}
+    if(key&&key.length===10)byDay[key]=(byDay[key]||0)+Math.abs(r.valor);
+  });
+  const days=Object.keys(byDay).sort();
+  const vals=days.map(d=>Math.round(byDay[d]));
+  charts['diario']=new Chart(document.getElementById('chartDiario'),{
+    plugins:[ChartDataLabels],
+    type:'line',
+    data:{labels:days.map(d=>{const p=d.split('-');return p[2]+'/'+p[1];}),
+      datasets:[{data:vals,borderColor:'#4AB840',backgroundColor:'rgba(74,184,64,0.07)',borderWidth:2,
+        pointRadius:days.length>40?0:3,pointBackgroundColor:'#4AB840',tension:.3,fill:true,
+        datalabels:{display:days.length>40?false:ctx=>ctx.dataIndex%Math.ceil(days.length/15)===0,
+          align:'top',anchor:'end',color:'rgba(74,184,64,0.9)',font:{size:9,weight:'bold'},formatter:fmtLabel}}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      layout:{padding:{top:20}},
+      plugins:{legend:{display:false},datalabels:{},tooltip:{callbacks:{label:ctx=>' R$'+Math.round(ctx.raw).toLocaleString('pt-BR')}}},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,0.45)',font:{size:9},maxTicksLimit:20,maxRotation:45},grid:{color:'rgba(255,255,255,0.04)'}},
+        y:{ticks:{color:'rgba(255,255,255,0.45)',font:{size:10},callback:v=>'R$'+Math.round(v/1000)+'K'},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+// ── MAP ─────────────────────────────────────────────────────────────────────
+function renderMapData(data){
+  // aggregate by UF
+  const byUF={};
+  data.filter(r=>r.dc==='DB').forEach(r=>{
+    const uf=r.uf;if(uf==='??')return;
+    if(!byUF[uf])byUF[uf]={db:0,trips:0};
+    byUF[uf].db+=Math.abs(r.valor);
+    byUF[uf].trips++;
+  });
+  stateMapData=byUF;
+  renderEstadosChart(byUF);
+  drawMap(byUF);
+}
+
+function renderEstadosChart(byUF){
+  destroyChart('estados');
+  const sorted=Object.entries(byUF).sort((a,b)=>b[1].db-a[1].db).slice(0,10);
+  const h=sorted.length*42+60;
+  document.getElementById('chartEstados').parentElement.style.height=h+'px';
+  charts['estados']=new Chart(document.getElementById('chartEstados'),{
+    plugins:[ChartDataLabels],
+    type:'bar',
+    data:{
+      labels:sorted.map(([uf])=>UF_NAMES[uf]||uf),
+      datasets:[{
+        data:sorted.map(([,d])=>Math.round(d.db)),
+        backgroundColor:sorted.map((_,i)=>i===0?'#4AB840':i===1?'#3A9B30':i===2?'#2E8025':'rgba(74,184,64,0.5)'),
+        borderRadius:4,
+        datalabels:{anchor:'end',align:'right',color:'rgba(255,255,255,0.8)',font:{size:10,weight:'bold'},formatter:fmtLabel}
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      layout:{padding:{right:70}},
+      plugins:{legend:{display:false},datalabels:{},tooltip:{callbacks:{label:ctx=>' R$'+Math.round(ctx.raw).toLocaleString('pt-BR')}}},
+      scales:{
+        x:{ticks:{color:'rgba(255,255,255,.45)',font:{size:9},callback:v=>'R$'+Math.round(v/1000)+'K'},grid:{color:'rgba(255,255,255,.04)'}},
+        y:{ticks:{color:'rgba(255,255,255,.65)',font:{size:11}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+// ── D3 Brazil Map ────────────────────────────────────────────────────────────
+function drawMap(byUF){
+  const svg=d3.select('#map-svg');
+  svg.selectAll('*').remove();
+  if(!topoData){
+    // Fetch Brazil states topology
+    d3.json('https://cdn.jsdelivr.net/npm/datamaps@0.5.10/src/js/data/bra.topo.json').then(topo=>{
+      topoData=topo;
+      paintMap(svg,topoData,byUF);
+    }).catch(()=>{
+      svg.append('text').attr('x',350).attr('y',280).attr('text-anchor','middle')
+        .attr('fill','rgba(255,255,255,0.3)').attr('font-size',13)
+        .text('Mapa indisponível (verifique sua conexão)');
+    });
+  } else {
+    paintMap(svg,topoData,byUF);
+  }
+}
+
+function paintMap(svg,topo,byUF){
+  const key=Object.keys(topo.objects)[0];
+  const features=topojson.feature(topo,topo.objects[key]).features;
+  const width=700,height=520;
+  const projection=d3.geoMercator().fitSize([width,height],{type:'FeatureCollection',features});
+  const path=d3.geoPath().projection(projection);
+
+  const maxVal=Math.max(...Object.values(byUF).map(d=>d.db),1);
+  const colorScale=d3.scaleSequential([0,maxVal],d3.interpolate('#0a2a4a','#4AB840'));
+
+  // Resolve UF from feature
+  function getUF(feature){
+    const id=String(feature.id||'');
+    const ibge=parseInt(id);
+    if(IBGE_UF[ibge])return IBGE_UF[ibge];
+    // try properties
+    const p=feature.properties||{};
+    const nm=p.name||p.estado||p.NAME||p.Estado||'';
+    for(const [uf,name] of Object.entries(UF_NAMES)){if(nm.toLowerCase()===name.toLowerCase())return uf;}
+    return null;
+  }
+
+  const tooltip=document.getElementById('map-tooltip');
+  const mapWrap=document.getElementById('map-wrap');
+
+  svg.selectAll('path.state-path')
+    .data(features)
+    .join('path')
+    .attr('class','state-path')
+    .attr('d',path)
+    .attr('fill',d=>{
+      const uf=getUF(d);
+      const val=uf&&byUF[uf]?byUF[uf].db:0;
+      return val>0?colorScale(val):'#1a2a5a';
+    })
+    .attr('stroke','rgba(255,255,255,0.18)')
+    .attr('stroke-width',0.6)
+    .on('mousemove',function(event,d){
+      const uf=getUF(d);
+      const info=uf&&byUF[uf]?byUF[uf]:null;
+      const rect=mapWrap.getBoundingClientRect();
+      document.getElementById('tt-state').textContent=(uf?UF_NAMES[uf]||uf:'—')+' ('+uf+')';
+      document.getElementById('tt-debit').textContent=info?fmtShort(info.db):'Sem registros';
+      document.getElementById('tt-trips').textContent=info?info.trips.toLocaleString('pt-BR'):'—';
+      document.getElementById('tt-avg').textContent=info&&info.trips>0?'R$\u00A0'+(info.db/info.trips).toFixed(2).replace('.',','):'—';
+      tooltip.style.display='block';
+      let tx=event.clientX-rect.left+14;
+      let ty=event.clientY-rect.top-20;
+      if(tx+200>rect.width)tx=event.clientX-rect.left-210;
+      tooltip.style.left=tx+'px';tooltip.style.top=ty+'px';
+    })
+    .on('mouseleave',()=>{tooltip.style.display='none';});
+
+  // State labels for larger states
+  const bigStates=['SP','MG','MT','PA','AM','BA','GO','RS','MS','MA'];
+  svg.selectAll('text.state-label')
+    .data(features.filter(d=>{const uf=getUF(d);return uf&&bigStates.includes(uf);}))
+    .join('text')
+    .attr('class','state-label')
+    .attr('transform',d=>{const c=path.centroid(d);return `translate(${c[0]},${c[1]})`;})
+    .attr('text-anchor','middle').attr('dy','0.35em')
+    .attr('font-size','9').attr('font-weight','600')
+    .attr('fill','rgba(255,255,255,0.7)')
+    .attr('pointer-events','none')
+    .text(d=>getUF(d)||'');
+}
+</script>
+</body>
+</html>
